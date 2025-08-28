@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>คำนวณค่าเดินทาง (บาท/กม.)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-2xl rounded-xl shadow-lg p-6">
+    <h1 class="text-2xl font-bold text-center text-slate-800">คำนวณค่าเดินทาง (บาท/กม.)</h1>
+    <p class="text-center text-sm text-slate-500 mt-1">คำนวณจากแบตคงเหลือ (%) + ระยะทางที่เหลือ (กม.) + ราคาไฟ</p>
+
+    <!-- Inputs -->
+    <div class="grid md:grid-cols-2 gap-4 mt-6">
+      <div class="col-span-2">
+        <label class="block text-sm font-medium text-slate-700 mb-1">ความจุแบตเตอรี่ (kWh)</label>
+        <div class="flex gap-2">
+          <input id="capacity" type="number" step="0.01" value="50.25"
+                 class="flex-1 border rounded px-3 py-2" />
+          <button id="setDolphin" class="px-3 py-2 border rounded hover:bg-slate-50">BYD Dolphin Std</button>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">ค่าเริ่มต้น 50.25 kWh (Dolphin Standard) — ปรับได้</p>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">แบตคงเหลือ (%)</label>
+        <input id="soc" type="number" step="0.1" placeholder="เช่น 66"
+               class="w-full border rounded px-3 py-2" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">ระยะทางที่เหลือ (กม.)</label>
+        <input id="rangeRem" type="number" step="0.1" placeholder="เช่น 268"
+               class="w-full border rounded px-3 py-2" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">ราคาไฟ (บาท/kWh)</label>
+        <input id="price" type="number" step="0.01" placeholder="เช่น 4.40"
+               class="w-full border rounded px-3 py-2" />
+        <div class="flex gap-2 mt-2 text-xs">
+          <button data-p="2.3" class="rate px-2 py-1 border rounded">2.3</button>
+          <button data-p="4.4" class="rate px-2 py-1 border rounded">4.4</button>
+          <button data-p="5.3" class="rate px-2 py-1 border rounded">5.3</button>
+        </div>
+      </div>
+
+      <div class="md:self-end">
+        <button id="calc" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded">
+          คำนวณ
+        </button>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="out" class="mt-6 hidden">
+      <div class="rounded border bg-slate-50 p-4">
+        <div class="grid md:grid-cols-2 gap-3 text-sm">
+          <p>คาดว่า “วิ่งได้เต็มก้อน”: <span id="fullRange" class="font-semibold"></span> กม.</p>
+          <p>ใช้พลังงานเฉลี่ย: <span id="kwhPerKm" class="font-semibold"></span> kWh/กม.</p>
+          <p>ค่าใช้จ่ายเฉลี่ย: <span id="bahtPerKm" class="font-semibold"></span> บาท/กม.</p>
+          <p>ค่าไฟจนเต็มจากตอนนี้: <span id="topUpCost" class="font-semibold"></span> บาท</p>
+        </div>
+      </div>
+    </div>
+
+    <p id="err" class="mt-3 text-red-600 text-sm hidden"></p>
+
+    <footer class="mt-6 text-xs text-slate-500">
+      สูตร: Range_full = Range_remaining / (SoC/100), kWh/กม. = Capacity / Range_full, บาท/กม. = kWh/กม. × ราคาไฟ
+    </footer>
+  </div>
+
+  <script>
+    const q = s => document.querySelector(s);
+    q('#setDolphin').onclick = () => q('#capacity').value = 50.25;
+    document.querySelectorAll('.rate').forEach(b => b.onclick = () => q('#price').value = b.dataset.p);
+
+    q('#calc').onclick = () => {
+      const cap = parseFloat(q('#capacity').value);
+      const soc = parseFloat(q('#soc').value);
+      const rem = parseFloat(q('#rangeRem').value);
+      const price = parseFloat(q('#price').value);
+
+      const err = q('#err'); err.classList.add('hidden'); err.textContent = '';
+      const out = q('#out'); out.classList.add('hidden');
+
+      if ([cap, soc, rem, price].some(v => isNaN(v)) || soc <= 0 || soc > 100 || rem <= 0 || cap <= 0 || price <= 0) {
+        err.textContent = 'กรอกตัวเลขให้ถูกต้อง (แบต 0–100, ค่าที่เหลือ > 0)';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      const fullRange = rem / (soc/100);                  // กม. เมื่อเต็มก้อน (ประมาณ)
+      const kWhPerKm = cap / fullRange;                   // kWh/กม.
+      const bahtPerKm = kWhPerKm * price;                 // บาท/กม.
+      const topUpCost = ((100 - soc)/100) * cap * price;  // ค่าไฟชาร์จจนเต็มจากตอนนี้
+
+      q('#fullRange').textContent = fullRange.toFixed(1);
+      q('#kwhPerKm').textContent = kWhPerKm.toFixed(3);
+      q('#bahtPerKm').textContent = bahtPerKm.toFixed(2);
+      q('#topUpCost').textContent = topUpCost.toFixed(0);
+
+      out.classList.remove('hidden');
+    };
+  </script>
+</body>
+</html>
